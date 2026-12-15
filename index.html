@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PrivacyLens — Data Privacy Scanner</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+  <div class="bg-grid"></div>
+
+  <header>
+    <div class="logo">
+      <span class="logo-icon">🔒</span>
+      <span class="logo-text">PrivacyLens</span>
+    </div>
+    <p class="tagline">Paste any privacy policy. Know the truth in seconds.</p>
+  </header>
+
+  <main>
+    <section class="input-section">
+      <div class="input-card">
+        <label for="policyText">Paste Privacy Policy or Terms of Service</label>
+        <textarea
+          id="policyText"
+          placeholder="Paste any privacy policy, terms and conditions, or text you want to scan here..."
+          rows="10"
+        ></textarea>
+        <div class="input-footer">
+          <span id="wordCount" class="word-count">0 words</span>
+          <div class="btn-group">
+            <button class="btn-secondary" onclick="loadSample()">Load Sample</button>
+            <button class="btn-primary" onclick="scanText()">
+              <span>Scan for Risks</span>
+              <span class="btn-icon">→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="result-section" id="resultSection" style="display:none;">
+
+      <div class="score-card" id="scoreCard">
+        <div class="score-left">
+          <div class="score-label">Privacy Risk Score</div>
+          <div class="score-number" id="scoreNumber">0</div>
+          <div class="score-badge" id="scoreBadge">—</div>
+        </div>
+        <div class="score-right">
+          <div class="score-circle-wrap">
+            <svg viewBox="0 0 120 120" class="score-circle">
+              <circle cx="60" cy="60" r="50" class="circle-bg"/>
+              <circle cx="60" cy="60" r="50" class="circle-fill" id="circleFill"/>
+            </svg>
+            <span class="circle-label" id="circleLabel">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <span class="stat-num" id="statFlags">0</span>
+          <span class="stat-label">Risk Flags Found</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-num" id="statWords">0</span>
+          <span class="stat-label">Words Scanned</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-num" id="statLevel">—</span>
+          <span class="stat-label">Risk Level</span>
+        </div>
+      </div>
+
+      <div class="findings-section">
+        <h2 class="findings-title">⚠️ What We Found</h2>
+        <div id="findingsList" class="findings-list"></div>
+        <div id="noFindings" class="no-findings" style="display:none;">
+          ✅ No major privacy risks detected! This policy looks relatively clean.
+        </div>
+      </div>
+
+      <button class="btn-reset" onclick="resetScan()">← Scan Another Policy</button>
+    </section>
+
+    <div class="loading" id="loading" style="display:none;">
+      <div class="spinner"></div>
+      <p>Scanning for privacy risks...</p>
+    </div>
+
+    <div class="error-box" id="errorBox" style="display:none;"></div>
+
+  </main>
+
+  <footer>
+    <p>Built for Hackathon 2025 · PrivacyLens · Protecting your digital rights</p>
+  </footer>
+
+  <script>
+    const textarea = document.getElementById("policyText");
+
+    textarea.addEventListener("input", () => {
+      const words = textarea.value.trim().split(/\s+/).filter(w => w).length;
+      document.getElementById("wordCount").textContent = `${words} words`;
+    });
+
+    const SAMPLE_TEXT = `Privacy Policy - Example Corp
+We collect your name, email address, location data, and browsing history when you use our services.
+We may share your information with third-party partners and affiliates for marketing purposes.
+We use cookies, web beacons, and tracking pixels to monitor your behavior across websites.
+We reserve the right to change this policy at any time without prior notice.
+We may retain your data indefinitely as long as necessary for business purposes.
+We comply with law enforcement and government requests for your data when required by court order.
+We may collect health data and financial information to improve your experience.
+We sell your data to advertising partners to provide you with relevant ads.
+Children under 13 should not use this service without parental consent due to COPPA regulations.`;
+
+    function loadSample() {
+      textarea.value = SAMPLE_TEXT;
+      const words = SAMPLE_TEXT.trim().split(/\s+/).length;
+      document.getElementById("wordCount").textContent = `${words} words`;
+    }
+
+    async function scanText() {
+      const text = textarea.value.trim();
+      if (!text) { showError("Please paste some text first!"); return; }
+
+      document.getElementById("loading").style.display = "flex";
+      document.getElementById("resultSection").style.display = "none";
+      document.getElementById("errorBox").style.display = "none";
+
+      try {
+        const res = await fetch("/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text })
+        });
+        const data = await res.json();
+
+        if (!res.ok) { showError(data.error || "Something went wrong."); return; }
+
+        displayResults(data);
+      } catch (e) {
+        showError("Network error. Make sure the server is running.");
+      } finally {
+        document.getElementById("loading").style.display = "none";
+      }
+    }
+
+    function displayResults(data) {
+      document.getElementById("scoreNumber").textContent = data.score;
+      document.getElementById("scoreBadge").textContent = data.risk_level;
+      document.getElementById("circleLabel").textContent = data.score;
+      document.getElementById("statFlags").textContent = data.total_flags;
+      document.getElementById("statWords").textContent = data.word_count.toLocaleString();
+      document.getElementById("statLevel").textContent = data.risk_level;
+
+      // Color theme
+      const scoreCard = document.getElementById("scoreCard");
+      const circleFill = document.getElementById("circleFill");
+      const badge = document.getElementById("scoreBadge");
+      scoreCard.className = "score-card " + data.color;
+      badge.className = "score-badge " + data.color;
+
+      // Circle progress
+      const circumference = 2 * Math.PI * 50;
+      const offset = circumference - (data.score / 100) * circumference;
+      circleFill.style.strokeDasharray = circumference;
+      circleFill.style.strokeDashoffset = offset;
+      circleFill.className = "circle-fill " + data.color;
+
+      // Findings
+      const list = document.getElementById("findingsList");
+      list.innerHTML = "";
+
+      if (data.findings.length === 0) {
+        document.getElementById("noFindings").style.display = "block";
+      } else {
+        document.getElementById("noFindings").style.display = "none";
+        data.findings.forEach(f => {
+          const severityLabel = f.severity === 3 ? "🔴 High" : f.severity === 2 ? "🟡 Medium" : "🟢 Low";
+          const card = document.createElement("div");
+          card.className = "finding-card";
+          card.innerHTML = `
+            <div class="finding-header">
+              <span class="finding-title">${f.category}</span>
+              <span class="finding-severity">${severityLabel}</span>
+            </div>
+            <p class="finding-explanation">${f.explanation}</p>
+            <div class="finding-keywords">
+              ${f.keywords_found.map(k => `<span class="keyword-tag">${k}</span>`).join("")}
+            </div>
+          `;
+          list.appendChild(card);
+        });
+      }
+
+      document.getElementById("resultSection").style.display = "block";
+      document.getElementById("resultSection").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function showError(msg) {
+      document.getElementById("loading").style.display = "none";
+      const box = document.getElementById("errorBox");
+      box.textContent = "⚠️ " + msg;
+      box.style.display = "block";
+    }
+
+    function resetScan() {
+      document.getElementById("resultSection").style.display = "none";
+      document.getElementById("errorBox").style.display = "none";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  </script>
+</body>
+</html>
