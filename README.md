@@ -55,7 +55,7 @@ Most people accept privacy policies without reading them, because they are long,
 
 ## 🏗️ Architecture
 
-![Architecture diagram]
+
 <img width="467" height="754" alt="Screenshot 2026-12-18 185556" src="https://github.com/user-attachments/assets/11bd53d0-c016-4da6-9631-9906e0f61298" />
 
 
